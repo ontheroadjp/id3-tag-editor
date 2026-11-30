@@ -9,7 +9,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- b005433 feat(#14): redesign music tag editing interface
+- 519ca43 feat(#16): allow access from trusted networks
+- 9676ffc feat(#14): redesign music tag editing interface (#15)
 - a0685a0 feat(#10): save and apply named tag presets (#11)
 - fffe586 feat(#8): support safe tag editing and history restoration (#9)
 - ebe4570 feat(#4): add metadata lookup and comparison (#5)
