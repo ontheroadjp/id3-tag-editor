@@ -49,6 +49,8 @@ def test_directory_and_tags(library):
     before = song.read_bytes()
     entries = client.get("/api/files").json()["entries"]
     assert [entry["name"] for entry in entries] == ["album", "empty.mp3"]
+    breadcrumbs = client.get('/api/files', params={'directory': identifier('album')}).json()['breadcrumbs']
+    assert breadcrumbs == [{'name': root.name, 'id': ''}, {'name': 'album', 'id': identifier('album')}]
     response = client.get(f"/api/files/{identifier('album/song.mp3')}")
     assert response.json()["tags"]["title"] == "Example"
     assert response.json()["artwork"] is True
@@ -219,28 +221,37 @@ class Element {
   replaceChildren() { this.children = []; }
   addEventListener(name, fn) { this.events[name] = fn; }
   setAttribute(name, value) { this.attributes[name] = value; }
+  getAttribute(name) { return this.attributes[name]; }
   removeAttribute() {}
   pause() {} load() {}
 }
 const elements = new Map();
 const document = {createElement: () => new Element(), querySelector: (key) => {
   if (!elements.has(key)) elements.set(key, new Element()); return elements.get(key);
-}};
+}, getElementById: (id) => { const key = '#' + id; if (!elements.has(key)) elements.set(key, new Element()); return elements.get(key); }};
 const window = {confirm: () => true, addEventListener() {}};
 const fetch = async () => ({ok: true, json: async () => ({parent: null, name: 'music', entries: []})});
 '''
     check = '''
+renderTrackInfo({artist: '', album: 'Album', title: 'Song'}, 'm4a');
+const trackInfo = ['#track-artist', '#track-album', '#filename', '#tag-heading-title'].map((key) => elements.get(key).textContent);
+const accordion = elements.get('.tag-heading');
+accordion.setAttribute('aria-controls', 'tag-content'); accordion.setAttribute('aria-expanded', 'true');
+accordion.events.click();
+const collapsed = elements.get('#tag-content').hidden && accordion.getAttribute('aria-expanded') === 'false';
+accordion.events.click();
+const expanded = !elements.get('#tag-content').hidden && accordion.getAttribute('aria-expanded') === 'true';
 currentFile = 'file'; fileFormat = 'mp3'; writeEnabled = true; comments = [];
 existingTags = {title: 'Old', artist: '', album: '', albumartist: '', date: '', tracknumber: '', discnumber: '', genre: '', comment: ''};
 existingArtworks = {}; setDraft(existingTags); renderComparison();
 const row = elements.get('#comparison-rows').children[0];
-const input = row.children[1].children[0]; input.value = 'New'; input.events.input();
+const input = row.children[2].children[0]; input.value = 'New'; input.events.input();
 const beforeSelect = elements.get('#save-tags').disabled;
-row.children[2].children[0].events.click();
+row.children[3].children[0].checked = true; row.children[3].children[0].events.change();
 const afterSelect = elements.get('#save-tags').disabled;
-const arrow = elements.get('#comparison-rows').children[0].children[2].children[0].textContent;
+const arrow = elements.get('#comparison-rows').children[0].children[3].children[0].checked;
 elements.get('#reset-tags').events.click();
-const resetValue = elements.get('#comparison-rows').children[0].children[1].children[0].value;
+const resetValue = elements.get('#comparison-rows').children[0].children[2].children[0].value;
 const resetDisabled = elements.get('#reset-tags').disabled;
 const saveDisabled = elements.get('#save-tags').disabled;
 setDraft({title: 'Candidate'}); renderComparison();
@@ -251,20 +262,21 @@ renderArtworkControls();
 const artworkRows = elements.get('#artwork-controls').children;
 const front = artworkRows[0];
 const artworkLabel = front.children[0].textContent;
-const inputTypes = front.children[1].children.map((item) => item.type || 'select');
-const existingImage = front.children[3].children[0].children[0].src;
-const missingArtwork = artworkRows[1].children[3].textContent;
-front.children[2].children[0].events.click();
-const artworkArrow = elements.get('#artwork-controls').children[0].children[2].children[0].textContent;
-console.log(JSON.stringify({beforeSelect, afterSelect, arrow, resetValue, resetDisabled, saveDisabled, candidateDisabled, artworkLabel, inputTypes, existingImage, missingArtwork, artworkArrow}));
+const inputTypes = front.children[2].children.map((item) => item.type || 'select');
+const existingImage = front.children[1].children[0].children[0].src;
+const missingArtwork = artworkRows[1].children[1].textContent;
+front.children[3].children[0].checked = true; front.children[3].children[0].events.change();
+const artworkArrow = elements.get('#artwork-controls').children[0].children[3].children[0].checked;
+console.log(JSON.stringify({trackInfo, collapsed, expanded, beforeSelect, afterSelect, arrow, resetValue, resetDisabled, saveDisabled, candidateDisabled, artworkLabel, inputTypes, existingImage, missingArtwork, artworkArrow}));
 '''
     result = subprocess.run([node, '-e', harness + script + check], capture_output=True, text=True, check=True)
-    assert json.loads(result.stdout) == {'beforeSelect': True, 'afterSelect': False, 'arrow': '⇒',
+    assert json.loads(result.stdout) == {'trackInfo': ['未設定', 'Album', 'Song', 'M4A タグ'],
+                                         'collapsed': True, 'expanded': True, 'beforeSelect': True, 'afterSelect': False, 'arrow': True,
                                          'resetValue': 'Old', 'resetDisabled': True,
                                          'saveDisabled': True, 'candidateDisabled': True,
                                          'artworkLabel': 'アートワーク（表）', 'inputTypes': ['select', 'file'],
                                          'existingImage': '/api/files/file/artwork?side=front&index=0&v=',
-                                         'missingArtwork': '未設定', 'artworkArrow': '⇒'}
+                                         'missingArtwork': '未設定', 'artworkArrow': True}
 
 
 def test_artwork_proxy_only_accepts_trusted_https_redirects(library):

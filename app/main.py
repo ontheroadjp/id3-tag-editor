@@ -487,7 +487,12 @@ def list_files(directory: str = "") -> dict[str, object]:
                 continue
             if resolved.is_dir() or (resolved.is_file() and resolved.suffix.lower() in FORMATS):
                 result.append({"id": encode_path(resolved), "name": entry.name, "directory": resolved.is_dir()})
-        return {"name": path.name, "parent": encode_path(path.parent) if path != ROOT else None, "entries": result}
+        ancestors = [ROOT, *(ROOT.joinpath(*path.relative_to(ROOT).parts[:index])
+                             for index in range(1, len(path.relative_to(ROOT).parts) + 1))]
+        breadcrumbs = [{"name": ancestor.name, "id": "" if ancestor == ROOT else encode_path(ancestor)}
+                       for ancestor in ancestors]
+        return {"name": path.name, "parent": encode_path(path.parent) if path != ROOT else None,
+                "breadcrumbs": breadcrumbs, "entries": result}
     except OSError as error:
         raise HTTPException(status_code=403, detail="Could not read directory") from error
 
