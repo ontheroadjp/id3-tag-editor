@@ -89,6 +89,17 @@ def test_named_presets_persist_without_modifying_music(library, monkeypatch):
     assert song.read_bytes() == before
 
 
+def test_remote_host_accepts_same_origin_and_rejects_cross_origin(library):
+    client, _, _ = library
+    host = '192.168.1.42:18081'
+    tags = {key: '' for key in ('artist', 'album', 'albumartist', 'date', 'tracknumber', 'discnumber', 'genre')}
+    payload = {'name': 'Remote', 'tags': tags, 'artwork': {}}
+    assert client.get('/api/presets', headers={'host': host}).status_code == 200
+    assert client.post('/api/presets', json=payload, headers={'host': host, 'origin': f'http://{host}'}).status_code == 201
+    assert client.delete('/api/presets', params={'name': 'Remote'}, headers={'host': host, 'origin': 'http://evil.example'}).status_code == 403
+    assert client.delete('/api/presets', params={'name': 'Remote'}, headers={'host': host}).status_code == 403
+
+
 def test_reject_paths_outside_root(library):
     client, root, song = library
     assert client.get(f"/api/files/{identifier('../outside.mp3')}").status_code == 404

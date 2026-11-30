@@ -109,11 +109,9 @@ class PresetInput(BaseModel):
         return value
 
 
-def require_local_origin(request: Request, *, mutation: bool = True, require_writes: bool = True) -> None:
+def require_same_origin(request: Request, *, mutation: bool = True, require_writes: bool = True) -> None:
     host = request.headers.get("host", "").lower()
-    if host not in {"127.0.0.1:18081", "localhost:18081"}:
-        raise HTTPException(status_code=403, detail="ローカルからのみ操作できます。")
-    if mutation and request.headers.get("origin") != f"http://{host}":
+    if mutation and (not host or request.headers.get("origin") != f"{request.url.scheme}://{host}"):
         raise HTTPException(status_code=403, detail="同じ画面から操作してください。")
     if mutation and require_writes and not WRITES_ENABLED:
         raise HTTPException(status_code=403, detail="タグ書き込みは無効です。")
@@ -128,14 +126,14 @@ def preset_database() -> sqlite3.Connection:
 
 @app.get("/api/presets")
 def list_presets(request: Request) -> list[dict[str, object]]:
-    require_local_origin(request, mutation=False)
+    require_same_origin(request, mutation=False)
     with closing(preset_database()) as connection:
         return [{"name": name, **json.loads(content)} for name, content in connection.execute("SELECT name, content FROM presets ORDER BY name")]
 
 
 @app.post("/api/presets", status_code=201)
 def save_preset(body: PresetInput, request: Request) -> dict[str, str]:
-    require_local_origin(request, require_writes=False)
+    require_same_origin(request, require_writes=False)
     content = body.model_dump(exclude={"name"})
     with closing(preset_database()) as connection, connection:
         try:
@@ -147,7 +145,7 @@ def save_preset(body: PresetInput, request: Request) -> dict[str, str]:
 
 @app.put("/api/presets")
 def replace_preset(body: PresetInput, request: Request) -> dict[str, str]:
-    require_local_origin(request, require_writes=False)
+    require_same_origin(request, require_writes=False)
     content = body.model_dump(exclude={"name"})
     with closing(preset_database()) as connection, connection:
         result = connection.execute("UPDATE presets SET content = ? WHERE name = ?", (json.dumps(content), body.name))
@@ -158,7 +156,7 @@ def replace_preset(body: PresetInput, request: Request) -> dict[str, str]:
 
 @app.delete("/api/presets")
 def delete_preset(request: Request, name: str = Query(min_length=1, max_length=100)) -> dict[str, str]:
-    require_local_origin(request, require_writes=False)
+    require_same_origin(request, require_writes=False)
     with closing(preset_database()) as connection, connection:
         result = connection.execute("DELETE FROM presets WHERE name = ?", (name,))
         if result.rowcount == 0:
@@ -231,7 +229,7 @@ class CoverRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 @app.get("/api/releases/{release_id}/artwork/{side}")
 def online_artwork(release_id: uuid.UUID, side: str, request: Request) -> Response:
-    require_local_origin(request, mutation=False)
+    require_same_origin(request, mutation=False)
     if side not in {"front", "back"}:
         raise HTTPException(status_code=400, detail="画像の面が不正です。")
     url = f"https://coverartarchive.org/release/{release_id}/{side}"
@@ -249,7 +247,7 @@ def online_artwork(release_id: uuid.UUID, side: str, request: Request) -> Respon
 
 @app.get("/api/recovery/pending")
 def pending_recoveries(request: Request) -> list[dict[str, object]]:
-    require_local_origin(request, mutation=False)
+    require_same_origin(request, mutation=False)
     result = []
     for row in backup_store().pending(LIBRARY_ID):
         name = row.get("file_path")
@@ -269,7 +267,7 @@ def pending_recoveries(request: Request) -> list[dict[str, object]]:
 
 @app.post("/api/files/{identifier}/tags")
 def save_tags(identifier: str, body: SaveInput, request: Request) -> dict[str, object]:
-    require_local_origin(request)
+    require_same_origin(request)
     path = resolve_id(identifier)
     operation_id = str(uuid.uuid4())
     audit = audit_logger()
@@ -299,7 +297,7 @@ def save_tags(identifier: str, body: SaveInput, request: Request) -> dict[str, o
 
 @app.get("/api/files/{identifier}/history")
 def history(identifier: str, request: Request) -> list[dict[str, object]]:
-    require_local_origin(request, mutation=False)
+    require_same_origin(request, mutation=False)
     path = resolve_id(identifier)
     rows = backup_store().list(file_key(path))
     for row in rows:
@@ -309,7 +307,7 @@ def history(identifier: str, request: Request) -> list[dict[str, object]]:
 
 @app.get("/api/files/{identifier}/recovery")
 def recovery_info(identifier: str, request: Request) -> dict[str, object]:
-    require_local_origin(request, mutation=False)
+    require_same_origin(request, mutation=False)
     path = resolve_id(identifier)
     try:
         with path.open("rb") as source:
@@ -321,7 +319,7 @@ def recovery_info(identifier: str, request: Request) -> dict[str, object]:
 
 @app.post("/api/files/{identifier}/history/{backup_id}/restore")
 def restore_tags(identifier: str, backup_id: int, body: RestoreInput, request: Request) -> dict[str, object]:
-    require_local_origin(request)
+    require_same_origin(request)
     path = resolve_id(identifier)
     operation_id = str(uuid.uuid4())
     audit = audit_logger()
@@ -346,7 +344,7 @@ def restore_tags(identifier: str, backup_id: int, body: RestoreInput, request: R
 
 @app.delete("/api/files/{identifier}/history/{backup_id}", status_code=204)
 def delete_backup(identifier: str, backup_id: int, request: Request) -> Response:
-    require_local_origin(request)
+    require_same_origin(request)
     path = resolve_id(identifier)
     name = str(path.relative_to(ROOT))
     operation_id = str(uuid.uuid4())
@@ -370,7 +368,7 @@ def delete_backup(identifier: str, backup_id: int, request: Request) -> Response
 
 @app.post("/api/files/{identifier}/history/{backup_id}/recover")
 def recover_copy(identifier: str, backup_id: int, body: RestoreInput, request: Request) -> dict[str, str]:
-    require_local_origin(request)
+    require_same_origin(request)
     path = resolve_id(identifier)
     name = str(path.relative_to(ROOT))
     operation_id = str(uuid.uuid4())
@@ -388,7 +386,7 @@ def recover_copy(identifier: str, backup_id: int, body: RestoreInput, request: R
 
 @app.post("/api/files/{identifier}/history/{backup_id}/cleanup", status_code=204)
 def cleanup_copy(identifier: str, backup_id: int, request: Request) -> Response:
-    require_local_origin(request)
+    require_same_origin(request)
     path = resolve_id(identifier)
     store = backup_store()
     key = file_key(path)
