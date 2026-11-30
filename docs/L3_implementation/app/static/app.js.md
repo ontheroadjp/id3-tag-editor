@@ -9,7 +9,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 1ac67a2 feat(#12): integrate artwork into tag comparison
+- b005433 feat(#14): redesign music tag editing interface
+- 2da58fe feat(#12): integrate artwork into tag comparison (#13)
 - a0685a0 feat(#10): save and apply named tag presets (#11)
 - fffe586 feat(#8): support safe tag editing and history restoration (#9)
 - ebe4570 feat(#4): add metadata lookup and comparison (#5)

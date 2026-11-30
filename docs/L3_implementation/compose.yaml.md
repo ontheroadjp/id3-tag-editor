@@ -6,6 +6,7 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 9fd8407 feat(#8): support safe tag editing and history restoration
+- b005433 feat(#14): redesign music tag editing interface
+- fffe586 feat(#8): support safe tag editing and history restoration (#9)
 - ebe4570 feat(#4): add metadata lookup and comparison (#5)
 - a0ddcbe feat(#2): add read-only music browsing and playback (#3)

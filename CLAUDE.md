@@ -105,3 +105,11 @@ L3 per-file doc の `根拠: <file>:<line-range>` citation を使った対象読
 - ブランチの強制削除（`git branch -D`）
 - その他、不可逆または共有状態に影響する git 操作
 <!-- END core-toolkit-for-claude (install.sh) -->
+
+## Local Tooling Environment
+
+Observed by /init-docs: gh 2.102.0（GitHub 認証済み）、node v24.16.0、npm 11.13.0。Node は mise のインストール先から検出された。
+
+- npm 操作前に `node --version` と `npm --version` を確認する。
+- gh の互換性エラー時は `gh --version` を確認し、更新できない場合は `gh api` または GitHub Web UI を検討する。
+- gh、Node.js、npm をユーザー確認なしにインストール・更新しない。
