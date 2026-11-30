@@ -1,6 +1,6 @@
 # API
 
-- `GET /api/files`、`GET /api/files/{id}`、`GET /api/files/{id}/audio`、`GET /api/files/{id}/artwork` はファイル・タグ・音声・画像を返す（根拠: app/main.py:478-559）。
+- `GET /api/files`、`GET /api/files/{id}`、`GET /api/files/{id}/audio`、`GET /api/files/{id}/artwork` はファイル・タグ・音声・画像を返す。ディレクトリ一覧には各階層の名前と識別子を含むパンくずも含まれる（根拠: app/main.py:478-558）。
 - `POST /api/files/{id}/tags` は選択されたタグと画像を保存する（根拠: app/main.py:44-67,270-298）。
 - `GET /api/files/{id}/history` と `POST /api/files/{id}/history/{backup_id}/restore` は履歴と復元を提供する。履歴削除、未完了処理の一覧、復旧とコピー整理の API もある（根拠: app/main.py:250-268,300-409）。
 - 照合ジョブの開始・状態・中止と選択されたリリースの取得を提供する（根拠: app/main.py:411-439）。

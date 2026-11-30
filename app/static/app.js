@@ -3,6 +3,38 @@ const directory = document.querySelector('#directory');
 const selected = document.querySelector('#selected');
 const status = document.querySelector('#status');
 const audio = document.querySelector('#audio');
+const playToggle = document.querySelector('#play-toggle');
+const audioSeek = document.querySelector('#audio-seek');
+const audioTime = document.querySelector('#audio-time');
+const audioStatus = document.querySelector('#audio-status');
+
+function formatAudioTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
+
+function updateAudioControls() {
+  const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+  audioSeek.max = String(duration);
+  audioSeek.value = String(Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
+  audioSeek.disabled = duration <= 0;
+  audioTime.textContent = `${formatAudioTime(audio.currentTime)} / ${formatAudioTime(duration)}`;
+  playToggle.setAttribute('aria-label', audio.paused ? '再生' : '一時停止');
+  playToggle.textContent = audio.paused ? '▶' : '❚❚';
+}
+
+playToggle.addEventListener('click', async () => {
+  if (!audio.paused) { audio.pause(); return; }
+  try { await audio.play(); audioStatus.textContent = ''; }
+  catch (error) { audioStatus.textContent = '再生できませんでした。'; }
+});
+for (const event of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied', 'ended']) {
+  audio.addEventListener(event, updateAudioControls);
+}
+audio.addEventListener('error', () => { audioStatus.textContent = '音声を読み込めませんでした。'; });
+audioSeek.addEventListener('input', () => { audio.currentTime = Number(audioSeek.value); });
+document.querySelector('#audio-volume').addEventListener('input', (event) => { audio.volume = Number(event.target.value); });
 const labels = {title: '曲名', artist: 'アーティスト', album: 'アルバム', albumartist: 'アルバムアーティスト', date: '日付', tracknumber: 'トラック番号', discnumber: 'ディスク番号', genre: 'ジャンル', comment: 'コメント'};
 let generation = 0;
 let currentFile = null;
@@ -152,6 +184,8 @@ function resetSelection() {
   existingTags = {};
   existingValues = {};
   audio.pause();
+  playToggle.disabled = true;
+  audioStatus.textContent = '';
   audio.removeAttribute('src');
   audio.load();
   document.querySelector('#candidates').replaceChildren();
@@ -217,6 +251,9 @@ function updateEditActions() {
   const missingArtwork = [...selectedArtwork].some((side) => !artworkCandidate(side) ||
     (fileFormat === 'mp3' && (existingArtworks[side] || []).length > 1 && artworkTargets[side] === null));
   document.querySelector('#save-tags').disabled = operationBusy || pendingArtworkLoads > 0 || blockingHistory || !writeEnabled || !changed || missingComment || missingArtwork;
+  const reason = operationBusy ? '処理が完了するまでお待ちください。' : pendingArtworkLoads ? '画像を読み込み中です。' : blockingHistory ? '未完了の処理を履歴で確認してください。' : !writeEnabled ? '読み取り専用です。保存するには起動時に書き込みを有効にしてください。' : missingComment ? '変更するコメントを選択してください。' : missingArtwork ? '変更する画像を選択してください。' : !changed ? '変更した項目を選択すると保存できます。' : '選択した変更をファイルに保存できます。';
+  document.querySelector('#save-reason-title').textContent = !writeEnabled ? '読み取り専用' : '保存の状態';
+  document.querySelector('#save-reason').textContent = reason;
   document.querySelector('#reset-tags').disabled = operationBusy || !hasPendingEdits();
   document.querySelector('#select-all').disabled = operationBusy;
   document.querySelector('#clear-all').disabled = operationBusy;
@@ -259,15 +296,14 @@ function renderComparison() {
       inputCell.append(select);
     }
     const toggleCell = document.createElement('td');
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
+    const toggle = document.createElement('input');
+    toggle.type = 'checkbox';
     toggle.disabled = operationBusy;
-    toggle.textContent = selectedFields.has(key) ? '⇒' : '';
+    toggle.checked = selectedFields.has(key);
     toggle.className = 'field-toggle';
     toggle.setAttribute('aria-label', `${label}を反映対象にする`);
-    toggle.setAttribute('aria-pressed', String(selectedFields.has(key)));
-    toggle.addEventListener('click', () => {
-      if (selectedFields.has(key)) selectedFields.delete(key); else selectedFields.add(key);
+    toggle.addEventListener('change', () => {
+      if (toggle.checked) selectedFields.add(key); else selectedFields.delete(key);
       renderComparison();
     });
     toggleCell.append(toggle);
@@ -278,7 +314,7 @@ function renderComparison() {
     } else {
       existing.textContent = currentExisting(key) || '未設定';
     }
-    row.append(heading, inputCell, toggleCell, existing);
+    row.append(heading, existing, inputCell, toggleCell);
     tags.append(row);
   }
   updateEditActions();
@@ -383,18 +419,17 @@ function renderArtworkControls() {
       preview.src = previewUrl;
       inputCell.append(preview);
     }
-    const toggle = document.createElement('button');
-    toggle.type = 'button'; toggle.className = 'field-toggle';
-    toggle.textContent = selectedArtwork.has(side) ? '⇒' : '';
+    const toggle = document.createElement('input');
+    toggle.type = 'checkbox'; toggle.className = 'field-toggle';
+    toggle.checked = selectedArtwork.has(side);
     toggle.setAttribute('aria-label', `${title.textContent}の画像を反映対象にする`);
-    toggle.setAttribute('aria-pressed', String(selectedArtwork.has(side)));
     toggle.disabled = operationBusy || (!selectedArtwork.has(side) && !artworkChanged(side));
-    toggle.addEventListener('click', () => {
-      if (selectedArtwork.has(side)) selectedArtwork.delete(side); else selectedArtwork.add(side);
+    toggle.addEventListener('change', () => {
+      if (toggle.checked) selectedArtwork.add(side); else selectedArtwork.delete(side);
       renderArtworkControls(); updateEditActions();
     });
     toggleCell.append(toggle);
-    row.append(title, inputCell, toggleCell, existingCell);
+    row.append(title, existingCell, inputCell, toggleCell);
     container.append(row);
   }
 }
@@ -424,9 +459,27 @@ async function postJson(url, method, body) {
   return result;
 }
 
+function renderTrackInfo(tags, format) {
+  for (const [selector, value] of [['#track-artist', tags.artist], ['#track-album', tags.album], ['#filename', tags.title]]) {
+    document.querySelector(selector).textContent = value?.trim() || '未設定';
+  }
+  document.querySelector('#tag-heading-title').textContent = format === 'm4a' ? 'M4A タグ' : 'ID3 タグ';
+}
+
+for (const selector of ['.player-heading', '.tag-heading', '.history-heading']) {
+  const button = document.querySelector(selector);
+  button.addEventListener('click', () => {
+    const content = document.getElementById(button.getAttribute('aria-controls'));
+    const expanded = button.getAttribute('aria-expanded') === 'true';
+    content.hidden = expanded;
+    button.setAttribute('aria-expanded', String(!expanded));
+  });
+}
+
 async function refreshExisting(keepDraft = true) {
   const data = await getJson(`/api/files/${encodeURIComponent(currentFile)}`);
   existingTags = data.tags;
+  renderTrackInfo(existingTags, data.format);
   existingValues = data.tag_values || {};
   comments = data.comments || [];
   existingArtworks = data.artworks || {};
@@ -629,30 +682,50 @@ async function showDirectory(id = '') {
   try {
     const data = await getJson(`/api/files?directory=${encodeURIComponent(id)}`);
     directory.replaceChildren();
-    if (data.parent !== null) {
-      const back = document.createElement('button');
-      back.textContent = '← 上のフォルダ';
-      back.addEventListener('click', () => {
-        if (!confirmDiscardEdits()) return;
-        resetSelection();
-        showDirectory(data.parent);
-      });
-      directory.append(back);
-    }
-    const heading = document.createElement('p');
-    heading.textContent = data.name;
-    directory.append(heading);
+    const breadcrumbs = document.createElement('nav');
+    breadcrumbs.className = 'breadcrumbs';
+    breadcrumbs.setAttribute('aria-label', 'フォルダの場所');
+    (data.breadcrumbs || [{name: data.name, id}]).forEach((item, index, all) => {
+      if (index > 0) {
+        const separator = document.createElement('span');
+        separator.textContent = ' / ';
+        separator.setAttribute('aria-hidden', 'true');
+        breadcrumbs.append(separator);
+      }
+      if (index === all.length - 1) {
+        const current = document.createElement('span');
+        current.textContent = item.name;
+        current.setAttribute('aria-current', 'page');
+        breadcrumbs.append(current);
+      } else {
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.textContent = item.name;
+        link.addEventListener('click', () => {
+          if (!confirmDiscardEdits()) return;
+          resetSelection();
+          showDirectory(item.id);
+        });
+        breadcrumbs.append(link);
+      }
+    });
+    directory.append(breadcrumbs);
     files.replaceChildren();
+    const tracks = data.entries.filter((entry) => !entry.directory);
+    document.querySelector('#file-count').textContent = `${tracks.length} 曲`;
     if (!data.entries.length) files.textContent = 'フォルダまたは音声ファイルがありません。';
     for (const entry of data.entries) {
       const button = document.createElement('button');
       button.className = 'file';
-      button.textContent = `${entry.directory ? '📁' : '♪'}  ${entry.name}`;
+      button.textContent = entry.name;
+      button.classList.add(entry.directory ? 'folder-entry' : 'track-entry');
+      button.dataset.id = entry.id;
+      if (!entry.directory && entry.id === currentFile) button.classList.add('active');
       button.addEventListener('click', () => {
         if (!confirmDiscardEdits()) return;
         if (entry.directory) { resetSelection(); showDirectory(entry.id); } else showFile(entry.id);
       });
-      files.append(button);
+      (entry.directory ? directory : files).append(button);
     }
   } catch (error) { status.textContent = error.message; }
 }
@@ -683,6 +756,7 @@ async function showFile(id) {
     const data = await getJson(`/api/files/${encodeURIComponent(id)}`);
     if (current !== generation) return;
     currentFile = id;
+    document.querySelectorAll('#files .file').forEach((button) => { button.classList.toggle('active', button.dataset.id === id); });
     for (const selector of ['#player-panel', '#lookup-panel', '#online']) document.querySelector(selector).hidden = false;
     document.querySelector('#recovery-status').textContent = '';
     existingTags = data.tags;
@@ -694,12 +768,15 @@ async function showFile(id) {
     fileFormat = data.format;
     existingArtworks = data.artworks || {};
     onlineImages = {front: null, back: null};
-    document.querySelector('#filename').textContent = data.name;
+    renderTrackInfo(existingTags, data.format);
     const artwork = document.querySelector('#artwork');
     artwork.hidden = !data.artwork;
     document.querySelector('#no-artwork').hidden = data.artwork;
     artwork.src = data.artwork ? `/api/files/${encodeURIComponent(id)}/artwork` : '';
     audio.src = `/api/files/${encodeURIComponent(id)}/audio`;
+    playToggle.disabled = false;
+    audioStatus.textContent = '';
+    updateAudioControls();
     setDraft(existingTags);
     renderComparison();
     renderArtworkControls();

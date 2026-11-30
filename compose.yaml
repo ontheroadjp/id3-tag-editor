@@ -11,6 +11,10 @@ services:
       ACOUSTID_API_KEY: ${ACOUSTID_API_KEY:-}
     volumes:
       - type: bind
+        source: ./app
+        target: /app/app
+        read_only: true
+      - type: bind
         source: ${MUSIC_DIR:?Set MUSIC_DIR to the music directory}
         target: /music
         read_only: ${MUSIC_READ_ONLY:-true}

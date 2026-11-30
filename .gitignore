@@ -6,3 +6,9 @@
 .codex/templates/
 .codex/hooks.json
 __pycache__/
+.env
+.claude/commands/
+.claude/hooks/
+.claude/scripts/
+.claude/skills/
+.claude/templates/
