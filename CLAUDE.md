@@ -18,9 +18,8 @@ workflow や skill 内の `commands/<name>.md` は toolkit のコマンド仕様
 
 ## Custom / Command の使い分け（AI向けルール）
 
-**重要: PR レビューコメントへの対話対応は `/review-resolve`、方針や実装境界の対話的な検討は `/mtg`、それ以外の単一・複数 issue 実装は直ちに `/work` を呼ぶこと。`/work` は1〜3 issueのatomic preflight、project-wide context、routing、cleanupを所有する唯一の実装入口である。単一 issue の `/task` は ready PR 作成まで、複数 issue は internal `/task-manager` が delegated `/task` workers を管理し入力順にreview済みPRをdeliveryする。`agenda`・`hazard-candidate`・blocked・conflicting issueを含むbatchはmutation前に停止する。`/mtg` は `/new-issue` を自動実行せず、ユーザーの明示指示でのみ起案へ進む。漠然としたアイデアから issue を作成したい場合のみ任意で `/new-issue` を先に使う。`/docs-sync` が L0 昇格候補ありを案内した場合のみ任意で `/concept-maker` を使う。**
+**重要: 方針や実装境界の対話的な検討は `/mtg`、それ以外の単一・複数 issue 実装は直ちに `/work` を呼ぶこと。`/work` は1〜3 issueのatomic preflight、project-wide context、routing、cleanupを所有する唯一の実装入口である。単一 issue の `/task` は ready PR 作成後、親エージェントが新規サブエージェントでレビュー（最大3回）して問題なければ squash merge しローカル main へ取り込む。複数 issue は internal `/task-manager` が delegated `/task` workers を管理し、同じレビュー・merge を親として入力順に行う。`agenda`・入力順内で解決できない blocked・conflicting issueを含むbatchはmutation前に停止する。`/mtg` は `/new-issue` を自動実行せず、ユーザーの明示指示でのみ起案へ進む。漠然としたアイデアから issue を作成したい場合のみ任意で `/new-issue` を先に使う。`/docs-sync` が L0 昇格候補ありを案内した場合のみ任意で `/concept-maker` を使う。**
 
-- **review-resolve.md**: PR レビューコメント対応専用のエントリポイント。`/work` を経由せず自己完結（checkout → 実装 → commit → push → 返信）。ユーザーが `/review-resolve #N` で直接呼び出す。
 - **work.md**: 1〜3 issue の唯一の実装入口。全 input を mutation 前に検証し、project context を一度だけ取得する。単一 work は task/patch、複数 issue は task-manager へ委譲し、最終 workspace/stash cleanup も担う。
   - `agenda` label の issue → mtg.md を Read し、人間主導の対話を進める（実装・branch 作成は行わない）
   - docs 変更不要 → patch.md を Read して patch フロー（issue/PR なし、branch + commit → ユーザーが ff-merge）
@@ -30,10 +29,10 @@ workflow や skill 内の `commands/<name>.md` は toolkit のコマンド仕様
 - **mtg.md**: `agenda` label の issue を、人間と AI が対話して進める。必要時に Facts / Assessment / Opinions / Proposals を用いて論点を具体化するが、方向性・実装範囲・close は人間だけが決定する。`/new-issue` はユーザーの明示指示でのみ実行する。
 - **new-issue.md**: 漠然としたアイデアから 1 件または複数件の整形された issue を生成する任意の pre-`/work` エントリポイント。issue 作成のみで実装は行わない。
 - **triage-issues.md**: open issue を現状 docs と照合し、stale / inconsistent / duplicated / unclear / ready に分類するスタンドアロン入口。issue 操作はユーザー承認後のみ行う。
-- **codex-review.md**: Codex CLI で PR をレビューし、`CODEX_REVIEW_TOKEN` がある場合に approve/request-changes を投稿する。変更要求時は `/review-resolve` へ引き継ぐ。
-- **git-pr-merge.md**: ユーザーがレビュー承認した単一PRをapproved head SHAで固定し、owned worktree上でlatest main取り込み・current-head検証・明示的squash mergeを行う。`/task-manager`からもPR単位で委譲される。
-- **task-manager.md**: `/work` から検証済み2〜3 issueを受ける internal orchestrator。delegated `/task` workers のplan/Ready PR approvalを独立管理し、deliveryだけを入力順に `/git-pr-merge`へ委譲してstateを `/work`へ返す。
-- **task.md**: ordinary/delegated共通のissue-specific実装フロー。delegated modeは `/work` contextを再利用し、同じworkerがplanからdocs同期・Ready PRまで進む。merge・parent cleanupは行わない。
+- **task-manager.md**: `/work` から検証済み2〜3 issueを受ける internal orchestrator。delegated `/task` workers の plan approval を独立管理し、worker の Ready PR handoff 後は親として `task.md` Phase 3 のサブエージェントレビュー（最大3回）・squash merge・ローカル main 取り込みを入力順に行い、stateを `/work`へ返す。
+- **task.md**: ordinary/delegated共通のissue-specific実装フロー。delegated modeは `/work` contextを再利用し、同じworkerがplanからdocs同期・Ready PRまで進み handoff して待機する（レビュー・merge・parent cleanup は行わない）。通常モードでは Ready PR 作成後に親エージェントとして Phase 3（サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）まで実行する。
+- **review-merge.md**: 任意の既存 PR（`/task` 以外で作成した PR を含む）を、`task.md` Phase 3 と同じルール（新規コンテキストのサブエージェントレビュー最大3回 → approve なら squash merge → ローカル main 取り込み）で処理するスタンドアロン入口。`/review-merge #N` の明示呼び出し自体が merge 承認。`/work` のルーティングには組み込まない。
+- **close-issue.md**: issue を close し、native sub-issue の親の sub-issue が全て closed なら親 chain も close するスタンドアロン command。判定は GitHub API の sub-issue 状態のみ。`review-merge.md` と `task.md` Phase 3 の merge 後に呼ばれる（task-manager は各 issue の merge 後）。親 chain の番号は、呼び出し元（`/task` Phase 3 と `/review-merge`）が merge 後に解決して渡す（session-approved は Phase 1 のガードだけで、親 chain を含めない）。`/work` のルーティングには組み込まない。
 - **patch.md**: ドキュメント変更を伴わない軽微な修正に特化。issue/PR 不要。branch + commit → ユーザーが main へマージ。スコープが広がった場合は /task へエスカレーション。
 - **docs-sync.md**: git diff を事実として docs を最小更新する。HARD STOP 時は /init-docs の documentation-only mode を自動実行し、完了後に同期を再開する。push・Ready PR 作成は /git-pr が担う。L0（`docs/L0_concept/`）には書き込まず、L0 相当の記述を検知した場合は候補を `docs/.ai/l0_candidates.md` に積んで /concept-maker の実行を案内するに留める。
 - **init-docs.md**: repo の実態把握と設計ドキュメント再構築。重い初期化。docs-sync が説明不能になった時点でここに戻る。L0（`docs/L0_concept/`）は存在しない場合のみ新規作成し、既に存在する場合は再実行時も一切変更しない。
@@ -48,6 +47,7 @@ workflow や skill 内の `commands/<name>.md` は toolkit のコマンド仕様
 - task フローのコミット形式: `<type>(#<issue number>): <short description>` (Conventional Commits)
 - ワークスペースのクリーン化は stash で行う（破壊的操作禁止）
 - git diff が事実。AI の要約・解釈は補助情報にとどめる
+- **承認済みプランからの逸脱（Phase 1 の実装中のみ）**: 実装中に承認済みの方法・範囲・完了条件に従えない場合は、事後報告ではなく作業を止めて再承認を得る。Phase 2 以降の異常とリポジトリ外操作は再承認の対象ではなく、停止して報告する（`commands/task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。規模・検証の難しさ・リスクは方法を黙って変える理由にならない。ユーザーが対話で選んだ内容はプランと issue に記録する。逸脱・未達は PR 本文と最終報告の先頭で、事実のとおりに報告する
 
 ## テンプレートの場所
 
@@ -62,9 +62,8 @@ workflow や skill 内の `commands/<name>.md` は toolkit のコマンド仕様
 このリポジトリに影響する操作を行う際は、以下のルールに従うこと。
 
 ### ファイル編集・追加・削除の操作
-**ファイルを編集・追加・削除する際は、`/review-resolve` フロー内を除き、必ず `/work` を実行すること。**
+**ファイルを編集・追加・削除する際は、必ず `/work` を実行すること。**
 直接編集は禁止。`/work` 経由でルーティング判定・ブランチ作成・コミットを行う。
-`/review-resolve` フロー内での実装は、PR ブランチ上で直接行い commit・push まで完結させる。
 
 ### 一時ファイルの作成
 AI agent がテスト・検証・中間生成物などで一時ファイルを作成する必要がある場合は、原則として `/tmp/claude-code-kit/$SESSION_ID/` 配下を使用すること。
