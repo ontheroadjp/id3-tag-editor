@@ -12,3 +12,7 @@ __pycache__/
 .claude/scripts/
 .claude/skills/
 .claude/templates/
+.claude/playbooks/
+.claude/principles/
+.codex/playbooks/
+.codex/principles/
