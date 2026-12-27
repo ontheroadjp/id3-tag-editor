@@ -15,7 +15,7 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 - Claude Code: `.claude/commands/<name>.md` / `.claude/templates/<name>.md`
 - Codex CLI: `.codex/commands/<name>.md` / `.codex/templates/<name>.md`
 
-`playbooks/`（作業の種類ごとの進め方）と `principles/`（設計判断の基準）も、`commands/` と同じ階層にある。`/task` が `principles/INDEX.md` から選んで読む。
+`playbooks/`（作業の種類ごとの進め方）と `principles/`（設計判断の基準）も、`commands/` と同じ階層にある。`/task` と `/review-merge` のレビュアーが、それぞれ `principles/INDEX.md` から選んで読む（Playbook は `/task` のみ）。
 
 対象リポジトリ自身の `commands/` は toolkit 仕様として扱わない。テンプレート実体は `components/templates/`（`issue.md` / `pr.md` / `readme.md` / `log_ai_mistakes.md` / `log_workflow_stops.md`）。
 
