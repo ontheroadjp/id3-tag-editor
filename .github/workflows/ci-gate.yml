@@ -1,0 +1,22 @@
+name: CI Gate
+on: pull_request
+permissions: {}
+
+jobs:
+  # Register all PR jobs here and list their IDs in ci-gate.needs.
+  ci-gate:
+    # needs: [test, lint]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEEDS_JSON: ${{ toJSON(needs.*.result) }}
+    steps:
+      - name: Check registered jobs
+        run: |
+          jq -e '
+            type == "array" and
+            (length == 0 or
+              (any(.[]; . == "success") and
+               all(.[]; . == "success" or . == "skipped")))
+          ' <<< "$NEEDS_JSON"
