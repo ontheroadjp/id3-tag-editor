@@ -15,7 +15,7 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 - Claude Code: `.claude/commands/<name>.md` / `.claude/templates/<name>.md`
 - Codex CLI: `.codex/commands/<name>.md` / `.codex/templates/<name>.md`
 
-`playbooks/`（作業の種類ごとの進め方）と `principles/`（設計判断の基準）も、`commands/` と同じ階層にある。`/task` と `/review-merge` のレビュアーが、それぞれ `principles/INDEX.md` から選んで読む（Playbook は `/task` のみ）。
+`playbooks/`（作業の種類ごとの進め方）と `principles/`（設計判断の基準）も、`commands/` と同じ階層にある。`/task`、プランを比べる `/task-manager`、`/review-merge` のレビュアー、`/mtg` が、それぞれ `principles/INDEX.md` から選んで読む（Playbook は `/task` のみ）。
 
 対象リポジトリ自身の `commands/` は toolkit 仕様として扱わない。テンプレート実体は `components/templates/`（`issue.md` / `pr.md` / `readme.md` / `log_ai_mistakes.md` / `log_workflow_stops.md`）。
 
@@ -25,14 +25,15 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 
 | コマンド | 役割・呼び出し境界 |
 |---|---|
-| `/work` (`work.md`) | 1〜3 issue の唯一の実装入口。atomic preflight・context 取得・routing・最終 cleanup を所有。`--container` 指定時だけ worker をコンテナで動かす（issue 番号は省略可） |
+| `/work` (`work.md`) | 1〜3 issue の唯一の実装入口。atomic preflight・context 取得・routing・最終 cleanup を所有。既定で worker をコンテナで動かし、`--no-container` 指定時だけホストで動かす（issue 番号は省略可） |
 | `/work-multi` (`work-multi.md`) | 並行セッション用の隔離 worktree 入口（全並行セッションで使用）。中身は `/work` と同一 |
+| `/work-multi-auto` (`work-multi-auto.md`) | `/triage-issues` が提示した上位5件からユーザーが選んだ1〜3件を、`/work-multi`（`--no-worktree` 指定時は `/work`）で実装して終了する入口 |
 | `/mtg` (`mtg.md`) | `agenda` issue の人間主導の対話・議事録。`/new-issue` や close は人間の明示指示のみ |
 | `/new-issue` (`new-issue.md`) | 任意の pre-`/work` 入口。アイデアから整形済み issue を作成（実装は行わない） |
-| `/triage-issues` (`triage-issues.md`) | open issue を現状 docs と照合・分類するスタンドアロン入口（操作は承認後のみ） |
+| `/triage-issues` (`triage-issues.md`) | open issue を現状と照合し、着手できる上位5件を実装順に、不要な issue を別枠のクローズ候補として提示する入口（クローズは承認後のみ。実装は行わない） |
 | `/how` (`how.md`) | 仕組み・実行フロー・置き場所を実コードから解説する read-only 調査（`/work` 非経由） |
 | `/why` (`why.md`) | 設計理由・経緯を commit・PR などの記録から答える read-only 調査（`/work` 非経由） |
-| `/task-manager` (`task-manager.md`) | `/work` から2〜3件（`--container` では1〜3件、または issue 番号のない1件の作業）の accepted issue を受ける internal orchestrator（直接起動しない） |
+| `/task-manager` (`task-manager.md`) | `/work` から accepted issue（既定のコンテナ実行では1〜3件または issue 番号のない1件の作業、`--no-container` では2〜3件）を受ける internal orchestrator（直接起動しない） |
 | `/task` (`task.md`) | すべての実装に使う唯一の実装フロー（ordinary / delegated 共通）。issue がなければ plan 承認後に作成。Ready PR 後に親が Phase 3 を実行 |
 | `/review-merge` (`review-merge.md`) | 単発 read-only PR レビューと approve 後の squash merge・`close-issue` の正本。CI・merge・`main` 同期の共通手順も所有（`/work` 非経由） |
 | `/close-issue` (`close-issue.md`) | issue および全 sub-issue が closed な親 chain を close するスタンドアロン入口（`/work` 非経由） |
